@@ -1,64 +1,77 @@
 package controller;
 
-import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.*;
-import model.*;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import model.User;
+import model.UserDAO;
 
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.SyncFailedException;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 
-@WebServlet(name="loginServlet", urlPatterns = "/loginServlet")
+@WebServlet(name = "loginServlet", urlPatterns = "/loginServlet")
 public class loginServlet extends HttpServlet {
+
+    /**
+     * Per motivi di sicurezza, il login non deve mai essere elaborato via GET:
+     * le credenziali non devono apparire nei parametri URL, nella cronologia o nei log del server.
+     */
     @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
-        this.doGet(request, response);
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        response.sendRedirect(request.getContextPath() + "/login.jsp");
     }
 
     @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
         try {
-            PrintWriter out = response.getWriter();
-            //problemi da qui in poi
-
-
-            RequestDispatcher rd;
             String user = request.getParameter("user");
             String pass = request.getParameter("pass");
 
+            // Validazione input di base
+            if (user == null || user.trim().isEmpty() || pass == null || pass.trim().isEmpty()) {
+                request.setAttribute("errorMessage", "Inserisci sia lo username che la password.");
+                request.getRequestDispatcher("/login.jsp").forward(request, response);
+                return;
+            }
 
-            User usr = new User (user, pass);
+            user = user.trim();
+
+            User usr = new User(user, pass);
             UserDAO udao = new UserDAO();
-            //quello che fa se l'utente è registrato
 
-            HttpSession session = request.getSession(false);
-            if(udao.doCheckUser(usr)==1){
-                //INVALIDO LA SESSIONE ESISTENTE
-                if (session!=null) session.invalidate();
+            if (udao.doCheckUser(usr) == 1) {
+                // Difesa da Session Fixation: invalida la sessione precedente se esistente
+                HttpSession session = request.getSession(false);
+                if (session != null) {
+                    session.invalidate();
+                }
 
-                //RICHIEDO UNA NUOVA SESSION E LE ATTRIBUISCO IL VALORE USER
-                session = request.getSession();
+                // Crea una nuova sessione sicura
+                session = request.getSession(true);
                 session.setAttribute("user", usr.getUser());
-                session.setMaxInactiveInterval(5*60);  //setto il limite di inattività a 5 minuti
-                session.setAttribute("successMessage", "utente trovato");
+                session.setMaxInactiveInterval(15 * 60); // 15 minuti di inattività
+
+                // Salva anche l'oggetto User completo se presente
+                User fullUser = udao.doRetrieveByUsername(user);
+                if (fullUser != null) {
+                    session.setAttribute("userSession", fullUser);
+                    session.setAttribute("ruolo", fullUser.getRuolo());
+                }
+
+                session.setAttribute("successMessage", "Accesso effettuato con successo!");
                 response.sendRedirect(request.getContextPath() + "/index.jsp");
+            } else {
+                // Imposta l'errore nel request scope per non inquinare la sessione
+                request.setAttribute("errorMessage", "Credenziali non corrette. Riprova.");
+                request.getRequestDispatcher("/login.jsp").forward(request, response);
             }
-            else{
-                rd = request.getRequestDispatcher("/login.jsp");
-                session.setAttribute("errorMessage", "credenziali non corrette");
-                rd.forward(request, response);
-            }
-
-        }
-            catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-
+        } catch (Exception e) {
+            request.setAttribute("errorMessage", "Si è verificato un errore durante l'autenticazione: " + e.getMessage());
+            request.getRequestDispatcher("/login.jsp").forward(request, response);
         }
     }
-
-
+}

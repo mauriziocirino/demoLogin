@@ -28,6 +28,8 @@
 <%
 } else {
 %>
+<a href="<%=request.getContextPath()%>/crud.jsp">Pannello CRUD</a> |
+<a href="<%=request.getContextPath()%>/user?action=list">Gestione Utenti</a> |
 <a href="<%=request.getContextPath()%>/logoutServlet">Logout</a>
 <%
     }

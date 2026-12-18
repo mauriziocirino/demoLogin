@@ -11,6 +11,7 @@
     <li><a href="./catalogo?query=select">Visualizzazione Cataloghi</a></li>
     <li><a href="./modify.jsp">Update Catalogo id</a></li>
     <li><a href="./modify.jsp">Delete Catalogo</a></li>
+    <li><a href="./user?action=list"><strong>Gestione e Creazione Utenti</strong></a></li>
 </ol>
 </body>
 </html>
